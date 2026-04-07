@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Pedalboard Planner</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f8f8f8;--surface:#ffffff;--surface2:#f2f2f2;--surface3:#e8e8e8;
+  --border:rgba(0,0,0,0.1);--border2:rgba(0,0,0,0.2);--border3:rgba(0,0,0,0.35);
+  --text:#111;--text-muted:#666;--text-dim:#aaa;
+  --accent:#111;--accent-bg:rgba(0,0,0,0.06);--accent-border:rgba(0,0,0,0.25);
+  --danger:#c00;--danger-bg:rgba(200,0,0,0.07);
+  --shadow:rgba(0,0,0,0.1);--shadow2:rgba(0,0,0,0.18);
+  --font-mono:'IBM Plex Mono',monospace;--font-sans:'IBM Plex Sans',sans-serif;
+  --r:5px;
+  --board-bg:#e0e0e0;--board-border:#b0b0b0;--board-grid:rgba(0,0,0,0.08);
+  --riser-bg:#d0d0d0;--riser-border:#999;
+  --under-bg:rgba(0,0,0,0.04);--under-border:rgba(0,0,0,0.2);
+  --underboard-bg:rgba(0,0,0,0.035);--underboard-border:rgba(0,0,0,0.18);
+}
+[data-theme="dark"]{
+  --bg:#111;--surface:#1a1a1a;--surface2:#222;--surface3:#2c2c2c;
+  --border:rgba(255,255,255,0.08);--border2:rgba(255,255,255,0.14);--border3:rgba(255,255,255,0.28);
+  --text:#eee;--text-muted:#888;--text-dim:#444;
+  --accent:#eee;--accent-bg:rgba(255,255,255,0.07);--accent-border:rgba(255,255,255,0.22);
+  --danger:#e05050;--danger-bg:rgba(200,80,80,0.1);
+  --shadow:rgba(0,0,0,0.5);--shadow2:rgba(0,0,0,0.7);
+  --board-bg:#2a2a2a;--board-border:#444;--board-grid:rgba(255,255,255,0.05);
+  --riser-bg:#222;--riser-border:#555;
+  --under-bg:rgba(255,255,255,0.03);--under-border:rgba(255,255,255,0.14);
+  --underboard-bg:rgba(255,255,255,0.025);--underboard-border:rgba(255,255,255,0.1);
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font-sans);overflow:hidden}
+.app{display:flex;height:100vh}
+
+/* ── SIDEBAR ── */
+.sidebar{width:252px;flex-shrink:0;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.sb-head{padding:13px 15px 10px;border-bottom:1px solid var(--border)}
+.sb-title{font-family:var(--font-mono);font-size:10px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--text);margin-bottom:1px}
+.sb-sub{font-size:10px;color:var(--text-muted)}
+.tab-row{display:flex;border-bottom:1px solid var(--border)}
+.tab{flex:1;padding:7px 3px;font-size:9px;font-family:var(--font-mono);border:none;background:transparent;color:var(--text-muted);cursor:pointer;letter-spacing:.04em;text-transform:uppercase;border-bottom:2px solid transparent;transition:color .12s,background .12s}
+.tab.active{color:var(--text);border-bottom-color:var(--text);background:var(--accent-bg)}
+.tab:hover:not(.active){color:var(--text);background:var(--surface2)}
+.panel{display:none;flex:1;overflow-y:auto;padding:11px}
+.panel.active{display:block}
+.sec{font-family:var(--font-mono);font-size:8px;color:var(--text-dim);letter-spacing:.1em;text-transform:uppercase;margin:11px 0 6px;display:flex;align-items:center;justify-content:space-between}
+.sec:first-child{margin-top:0}
+
+/* pedal list */
+.pedal-item{display:flex;align-items:center;gap:7px;padding:5px 7px;border:1px solid var(--border);border-radius:var(--r);cursor:pointer;margin-bottom:3px;background:var(--surface2);transition:border-color .12s,background .12s}
+.pedal-item:hover{border-color:var(--border3);background:var(--surface3)}
+.p-swatch{width:18px;height:13px;border-radius:2px;flex-shrink:0}
+.p-info{flex:1;min-width:0}
+.p-name{font-size:10px;font-weight:500;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p-dims{font-size:8px;color:var(--text-muted);font-family:var(--font-mono)}
+.p-btn{font-size:9px;color:var(--text-dim);background:none;border:none;cursor:pointer;padding:1px 3px;border-radius:2px;opacity:0;transition:opacity .12s}
+.pedal-item:hover .p-btn{opacity:1}
+.p-btn:hover{color:var(--text)}
+.p-btn.del:hover{color:var(--danger)}
+
+/* forms */
+.fr{display:flex;flex-direction:column;gap:3px;margin-bottom:6px}
+.fl{font-family:var(--font-mono);font-size:8px;color:var(--text-dim);letter-spacing:.05em;text-transform:uppercase}
+.fi{font-size:11px;font-family:var(--font-mono);padding:5px 7px;border:1px solid var(--border2);border-radius:var(--r);background:var(--surface2);color:var(--text);width:100%;outline:none;transition:border-color .12s}
+.fi:focus{border-color:var(--text)}
+.fi[type=color]{height:28px;padding:2px 4px;cursor:pointer}
+.fri{display:flex;gap:5px}
+.fri .fr{flex:1}
+.tr{display:flex;align-items:center;justify-content:space-between;padding:4px 0}
+.tl{font-size:10px;color:var(--text-muted)}
+.tog{position:relative;width:30px;height:17px;flex-shrink:0}
+.tog input{opacity:0;width:0;height:0}
+.ts{position:absolute;inset:0;background:var(--surface3);border:1px solid var(--border2);border-radius:17px;cursor:pointer;transition:background .18s}
+.ts::before{content:'';position:absolute;height:11px;width:11px;left:2px;bottom:2px;background:var(--text-dim);border-radius:50%;transition:transform .18s,background .18s}
+.tog input:checked+.ts{background:var(--accent-bg);border-color:var(--accent-border)}
+.tog input:checked+.ts::before{transform:translateX(13px);background:var(--text)}
+.btn{font-size:10px;font-family:var(--font-mono);padding:6px 10px;border:1px solid var(--border3);border-radius:var(--r);background:var(--accent-bg);color:var(--text);cursor:pointer;letter-spacing:.04em;transition:background .12s;width:100%;margin-top:3px}
+.btn:hover{background:var(--surface3)}
+.btn-sm{font-size:9px;padding:3px 8px;width:auto;margin-top:0}
+.btn-danger{border-color:var(--danger);background:var(--danger-bg);color:var(--danger)}
+.div{height:1px;background:var(--border);margin:8px 0}
+
+/* board list */
+.bi{display:flex;align-items:flex-start;justify-content:space-between;gap:5px;padding:6px 8px;border:1px solid var(--border);border-radius:var(--r);margin-bottom:4px;background:var(--surface2)}
+.bi-info{flex:1;min-width:0}
+.bi-name{font-size:10px;font-weight:500;color:var(--text);margin-bottom:1px}
+.bi-dims{font-family:var(--font-mono);font-size:8px;color:var(--text-dim)}
+.ib{font-size:10px;cursor:pointer;background:none;border:none;padding:1px 4px;border-radius:2px;color:var(--text-dim)}
+.ib:hover{color:var(--text)}
+.ib.del:hover{color:var(--danger)}
+
+/* modals */
+.mo{position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:2000;display:flex;align-items:center;justify-content:center}
+.md{background:var(--surface);border:1px solid var(--border2);border-radius:9px;width:540px;max-width:94vw;max-height:84vh;display:flex;flex-direction:column;box-shadow:0 8px 40px var(--shadow2)}
+.mh{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.mt{font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--text)}
+.mx{font-size:15px;cursor:pointer;background:none;border:none;color:var(--text-muted);line-height:1}
+.mx:hover{color:var(--text)}
+.ms{padding:9px 15px;border-bottom:1px solid var(--border)}
+.ms input{width:100%;font-size:12px;font-family:var(--font-mono);padding:6px 9px;border:1px solid var(--border2);border-radius:var(--r);background:var(--surface2);color:var(--text);outline:none}
+.ms input:focus{border-color:var(--text)}
+.mtabs{display:flex;padding:0 15px;border-bottom:1px solid var(--border);overflow-x:auto}
+.mta{padding:7px 11px;font-size:9px;font-family:var(--font-mono);border:none;background:transparent;color:var(--text-muted);cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent;letter-spacing:.04em;text-transform:uppercase}
+.mta.active{color:var(--text);border-bottom-color:var(--text)}
+.mb{overflow-y:auto;flex:1;padding:11px 15px}
+.lg{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.li{display:flex;align-items:center;gap:7px;padding:6px 8px;border:1px solid var(--border);border-radius:var(--r);cursor:pointer;background:var(--surface2);transition:border-color .12s,background .12s}
+.li:hover{border-color:var(--border3);background:var(--surface3)}
+.ls{width:16px;height:12px;border-radius:2px;flex-shrink:0}
+.li-info{flex:1;min-width:0}
+.li-brand{font-size:8px;color:var(--text-dim);font-family:var(--font-mono)}
+.li-name{font-size:10px;font-weight:500;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li-dims{font-size:8px;color:var(--text-muted);font-family:var(--font-mono)}
+
+/* popover */
+.pv{position:fixed;background:var(--surface);border:1px solid var(--border2);border-radius:7px;padding:12px;box-shadow:0 4px 20px var(--shadow2);z-index:3000;width:230px}
+.pvt{font-family:var(--font-mono);font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--text);margin-bottom:9px;display:flex;align-items:center;justify-content:space-between}
+
+/* ── CANVAS ── */
+.main{flex:1;overflow:auto;padding:28px 32px;position:relative;background:var(--bg)}
+.canvas-area{display:flex;flex-direction:column;gap:36px;align-items:flex-start;min-width:max-content;padding-bottom:80px}
+.bb{display:flex;flex-direction:column}
+.bh{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.bh-name{font-family:var(--font-mono);font-size:10px;font-weight:500;color:var(--text);letter-spacing:.05em}
+.bh-info{font-family:var(--font-mono);font-size:8px;color:var(--text-dim)}
+/* grid controls inline with board header */
+.grid-ctrl{display:flex;align-items:center;gap:6px;margin-left:auto}
+.grid-ctrl label{font-family:var(--font-mono);font-size:8px;color:var(--text-dim);letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+.grid-ctrl input[type=range]{width:60px;accent-color:var(--text);cursor:pointer}
+.grid-ctrl input[type=checkbox]{accent-color:var(--text);cursor:pointer;width:12px;height:12px}
+.zc{display:flex;flex-direction:column;gap:14px;overflow:visible}
+.zw{display:flex;flex-direction:column;gap:4px;overflow:visible}
+.zh{display:flex;align-items:baseline;gap:7px}
+.zn{font-family:var(--font-mono);font-size:8px;color:var(--text-muted);letter-spacing:.09em;text-transform:uppercase}
+.zd{font-family:var(--font-mono);font-size:8px;color:var(--text-dim)}
+
+/* zones */
+.zone{position:relative;border-radius:7px;flex-shrink:0;overflow:visible}
+.zone-board{background:var(--board-bg);border:1.5px solid var(--board-border);box-shadow:0 2px 12px var(--shadow)}
+.zone-riser{background:var(--riser-bg);border:1.5px solid var(--riser-border);box-shadow:0 2px 10px var(--shadow)}
+.zone-under{background:var(--under-bg);border:1.5px dashed var(--under-border)}
+.zone-underboard{background:var(--underboard-bg);border:1.5px dashed var(--underboard-border)}
+.zone-grid-overlay{position:absolute;inset:0;pointer-events:none;border-radius:5px;z-index:1}
+
+/* isometric pedals */
+.pedal{position:absolute;cursor:grab;user-select:none;z-index:10;overflow:visible}
+.pedal:active{cursor:grabbing;z-index:20}
+.pedal.selected .p-top{outline:2px solid var(--text);outline-offset:1px}
+.p-top{position:absolute;border-radius:2px;display:flex;align-items:center;justify-content:center;text-align:center;border:1px solid rgba(0,0,0,0.15)}
+.p-front{position:absolute;border-radius:2px 2px 0 0}
+.p-label{font-family:var(--font-mono);font-size:7px;font-weight:500;color:rgba(255,255,255,0.92);text-shadow:0 1px 2px rgba(0,0,0,.85);padding:2px;line-height:1.2;pointer-events:none;max-width:100%;overflow:hidden}
+.pdel{position:absolute;top:-7px;right:-7px;width:14px;height:14px;border-radius:50%;background:#c00;color:#fff;font-size:8px;display:none;align-items:center;justify-content:center;cursor:pointer;border:none;z-index:30}
+.pedit{position:absolute;top:-7px;left:-7px;width:14px;height:14px;border-radius:50%;background:var(--text);color:var(--surface);font-size:8px;display:none;align-items:center;justify-content:center;cursor:pointer;border:none;z-index:30}
+.pedal.selected .pdel,.pedal.selected .pedit{display:flex}
+.riser-front{position:absolute;pointer-events:none;z-index:1;border-radius:0 0 4px 4px}
+
+/* controls bar */
+.cbar{position:fixed;bottom:14px;right:14px;display:flex;align-items:center;gap:6px;z-index:500}
+.cb{width:32px;height:32px;border-radius:7px;border:1px solid var(--border2);background:var(--surface);color:var(--text);cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px var(--shadow);transition:background .12s;font-family:var(--font-mono)}
+.cb:hover{background:var(--surface3)}
+.zlbl{font-family:var(--font-mono);font-size:9px;color:var(--text-muted);min-width:32px;text-align:center}
+
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+  <div class="sb-head">
+    <div class="sb-title">Pedalboard Planner</div>
+    <div class="sb-sub">drag pedals between zones</div>
+  </div>
+  <div class="tab-row">
+    <button class="tab active" onclick="switchTab('pedals')">Pedals</button>
+    <button class="tab" onclick="switchTab('boards')">Boards</button>
+    <button class="tab" onclick="switchTab('project')">Project</button>
+  </div>
+
+  <!-- PEDALS -->
+  <div id="panel-pedals" class="panel active">
+    <div class="sec">My pedals <button class="btn btn-sm" onclick="openLibrary()">+ Add</button></div>
+    <div id="pedal-list"></div>
+    <div class="div"></div>
+    <div class="sec">Legend</div>
+    <div style="display:flex;flex-direction:column;gap:4px">
+      <div style="display:flex;align-items:center;gap:6px;font-size:9px;color:var(--text-muted)"><div style="width:14px;height:9px;border-radius:2px;background:var(--riser-bg);border:1px solid var(--riser-border)"></div>Riser</div>
+      <div style="display:flex;align-items:center;gap:6px;font-size:9px;color:var(--text-muted)"><div style="width:14px;height:9px;border-radius:2px;background:var(--under-bg);border:1px dashed var(--under-border)"></div>Under riser</div>
+      <div style="display:flex;align-items:center;gap:6px;font-size:9px;color:var(--text-muted)"><div style="width:14px;height:9px;border-radius:2px;background:var(--board-bg);border:1px solid var(--board-border)"></div>Main board</div>
+      <div style="display:flex;align-items:center;gap:6px;font-size:9px;color:var(--text-muted)"><div style="width:14px;height:9px;border-radius:2px;background:var(--underboard-bg);border:1px dashed var(--underboard-border)"></div>Under board</div>
+    </div>
+  </div>
+
+  <!-- BOARDS -->
+  <div id="panel-boards" class="panel">
+    <div class="sec">Active boards <button class="btn btn-sm" onclick="openAddBoard()">+ Add</button></div>
+    <div id="board-list"></div>
+  </div>
+
+  <!-- PROJECT -->
+  <div id="panel-project" class="panel">
+    <div class="sec">Project</div>
+    <div class="fr"><div class="fl">Project name</div><input class="fi" id="proj-name" placeholder="My rig" /></div>
+    <button class="btn" onclick="saveProject()">Save to browser</button>
+    <button class="btn" style="margin-top:5px" onclick="exportProject()">Export .json file</button>
+    <div class="div"></div>
+    <div class="sec">Import</div>
+    <button class="btn" onclick="document.getElementById('import-file').click()">Import .json file</button>
+    <input type="file" id="import-file" accept=".json" style="display:none" onchange="importProject(event)" />
+    <div class="div"></div>
+    <div class="sec">Saved projects</div>
+    <div id="saved-list"></div>
+  </div>
+</div>
+
+<!-- CANVAS -->
+<div class="main"><div class="canvas-area" id="canvas-area"></div></div>
+
+<!-- CONTROLS -->
+<div class="cbar">
+  <button class="cb" onclick="zoomOut()">−</button>
+  <span class="zlbl" id="zoom-label">100%</span>
+  <button class="cb" onclick="zoomIn()">+</button>
+  <button class="cb" onclick="toggleTheme()" id="theme-btn">☀</button>
+</div>
+</div>
+
+<!-- LIBRARY MODAL -->
+<div class="mo" id="lib-modal" style="display:none" onclick="if(event.target===this)closeLibrary()">
+  <div class="md">
+    <div class="mh"><span class="mt">Pedal Library</span><button class="mx" onclick="closeLibrary()">✕</button></div>
+    <div class="ms"><input id="lib-search" placeholder="Search pedals…" oninput="renderLibrary()" /></div>
+    <div class="mtabs" id="lib-tabs"></div>
+    <div class="mb">
+      <div class="lg" id="lib-grid"></div>
+      <div class="div"></div>
+      <div style="font-family:var(--font-mono);font-size:8px;color:var(--text-dim);margin-bottom:7px;letter-spacing:.08em;text-transform:uppercase">Custom pedal</div>
+      <div class="fri">
+        <div class="fr"><div class="fl">Name</div><input class="fi" id="lc-name" placeholder="Name" /></div>
+        <div class="fr"><div class="fl">Brand</div><input class="fi" id="lc-brand" placeholder="Brand" /></div>
+      </div>
+      <div class="fri">
+        <div class="fr"><div class="fl">W"</div><input class="fi" type="number" id="lc-w" placeholder="5.5" step="0.05" /></div>
+        <div class="fr"><div class="fl">D"</div><input class="fi" type="number" id="lc-d" placeholder="4.5" step="0.05" /></div>
+        <div class="fr"><div class="fl">H"</div><input class="fi" type="number" id="lc-h" placeholder="2.0" step="0.05" /></div>
+      </div>
+      <div class="fr"><div class="fl">Color</div><input class="fi" type="color" id="lc-color" value="#3a5a3a" /></div>
+      <button class="btn" onclick="addCustomPedal()">+ Add to board</button>
+    </div>
+  </div>
+</div>
+
+<!-- BOARD MODAL -->
+<div class="mo" id="board-modal" style="display:none" onclick="if(event.target===this)closeBoardModal()">
+  <div class="md" style="max-height:72vh">
+    <div class="mh"><span class="mt" id="bm-title">Add Board</span><button class="mx" onclick="closeBoardModal()">✕</button></div>
+    <div class="mb" style="padding:14px">
+      <div class="fr"><div class="fl">Name</div><input class="fi" id="b-name" placeholder="e.g. Main board" /></div>
+      <div class="fri">
+        <div class="fr"><div class="fl">Width (in)</div><input class="fi" type="number" id="b-w" placeholder="31" step="0.5" /></div>
+        <div class="fr"><div class="fl">Depth (in)</div><input class="fi" type="number" id="b-h" placeholder="13" step="0.5" /></div>
+      </div>
+      <div class="div"></div>
+      <div class="tr"><span class="tl">Riser</span><label class="tog"><input type="checkbox" id="b-riser" checked onchange="toggleRiserF()"><span class="ts"></span></label></div>
+      <div id="riser-fields">
+        <div class="fri">
+          <div class="fr"><div class="fl">Riser W"</div><input class="fi" type="number" id="b-rw" placeholder="17" step="0.5" /></div>
+          <div class="fr"><div class="fl">Riser D"</div><input class="fi" type="number" id="b-rd" placeholder="6" step="0.5" /></div>
+          <div class="fr"><div class="fl">Rise H"</div><input class="fi" type="number" id="b-rise" placeholder="2.5" step="0.25" /></div>
+        </div>
+        <div class="tr"><span class="tl">Under-riser cavity</span><label class="tog"><input type="checkbox" id="b-under" checked><span class="ts"></span></label></div>
+      </div>
+      <div class="div"></div>
+      <div class="tr"><span class="tl">Under-board storage</span><label class="tog"><input type="checkbox" id="b-underboard"><span class="ts"></span></label></div>
+      <div class="div"></div>
+      <button class="btn" id="bm-btn" onclick="saveBoardModal()">Add board</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT PEDAL POPOVER -->
+<div class="pv" id="edit-pv" style="display:none">
+  <div class="pvt"><span>Edit pedal</span><button style="background:none;border:none;cursor:pointer;color:var(--text-dim);font-size:12px" onclick="closePv()">✕</button></div>
+  <div class="fr"><div class="fl">Name</div><input class="fi" id="ep-name" /></div>
+  <div class="fri">
+    <div class="fr"><div class="fl">W"</div><input class="fi" type="number" id="ep-w" step="0.05" /></div>
+    <div class="fr"><div class="fl">D"</div><input class="fi" type="number" id="ep-d" step="0.05" /></div>
+    <div class="fr"><div class="fl">H"</div><input class="fi" type="number" id="ep-h" step="0.05" /></div>
+  </div>
+  <div class="fr"><div class="fl">Color</div><input class="fi" type="color" id="ep-color" /></div>
+  <button class="btn" onclick="savePv()">Save</button>
+</div>
+
+<script>
+/* ══════════════════════════════════════════════
+   LIBRARY
+══════════════════════════════════════════════ */
+const LIBRARY=[
+  {brand:'Line 6',name:'DL4 MkII',w:9.25,d:4.5,h:2.1,color:'#2a5c2a'},
+  {brand:'Line 6',name:'HX Stomp',w:5.7,d:4.8,h:2.5,color:'#1a3a5a'},
+  {brand:'Line 6',name:'HX Effects',w:13.3,d:5.5,h:2.5,color:'#1a3060'},
+  {brand:'Boss',name:'DD-8',w:2.87,d:5.1,h:2.25,color:'#1a3a8a'},
+  {brand:'Boss',name:'RC-5',w:2.87,d:5.1,h:2.25,color:'#2a2a7a'},
+  {brand:'Boss',name:'RV-6',w:2.87,d:5.1,h:2.25,color:'#4a2a7a'},
+  {brand:'Boss',name:'CE-2W',w:2.87,d:5.1,h:2.25,color:'#1a5a3a'},
+  {brand:'Boss',name:'BD-2W',w:2.87,d:5.1,h:2.25,color:'#6a3010'},
+  {brand:'Boss',name:'DS-1',w:2.87,d:5.1,h:2.25,color:'#8a5a10'},
+  {brand:'Boss',name:'TU-3',w:2.87,d:5.1,h:2.25,color:'#1a1a4a'},
+  {brand:'Boss',name:'OC-5',w:2.87,d:5.1,h:2.25,color:'#1a5a5a'},
+  {brand:'Boss',name:'ES-8',w:13.19,d:5.75,h:2.25,color:'#2a2a2a'},
+  {brand:'Strymon',name:'BigSky',w:7.2,d:4.75,h:2.0,color:'#1a4060'},
+  {brand:'Strymon',name:'Timeline',w:7.2,d:4.75,h:2.0,color:'#203060'},
+  {brand:'Strymon',name:'Mobius',w:7.2,d:4.75,h:2.0,color:'#302060'},
+  {brand:'Strymon',name:'Iridium',w:4.5,d:3.75,h:2.0,color:'#3a2a50'},
+  {brand:'Strymon',name:'Volante',w:7.2,d:4.75,h:2.0,color:'#402010'},
+  {brand:'Strymon',name:'NightSky',w:7.2,d:4.75,h:2.0,color:'#101a40'},
+  {brand:'Strymon',name:'Ojai R30',w:5.6,d:2.8,h:1.5,color:'#4a2e10'},
+  {brand:'Chase Bliss',name:'Mood MKII',w:4.72,d:3.74,h:2.0,color:'#2a4a30'},
+  {brand:'Chase Bliss',name:'Blooper',w:4.72,d:3.74,h:2.0,color:'#3a1a4a'},
+  {brand:'Chase Bliss',name:'Thermae',w:4.72,d:3.74,h:2.0,color:'#1a3a3a'},
+  {brand:'Chase Bliss',name:'Warped Vinyl HiFi',w:4.72,d:3.74,h:2.0,color:'#3a2a1a'},
+  {brand:'Chase Bliss',name:'Condor',w:4.72,d:3.74,h:2.0,color:'#2a1a3a'},
+  {brand:'Meris',name:'Ottobit Jr',w:4.72,d:3.74,h:1.75,color:'#8a2020'},
+  {brand:'Meris',name:'Mercury7',w:4.72,d:3.74,h:1.75,color:'#1a4a6a'},
+  {brand:'Meris',name:'Enzo',w:4.72,d:3.74,h:1.75,color:'#4a1a2a'},
+  {brand:'Meris',name:'LVX',w:4.72,d:3.74,h:1.75,color:'#1a2a4a'},
+  {brand:'EQD',name:'Afterneath',w:4.5,d:3.5,h:2.0,color:'#2a4a2a'},
+  {brand:'EQD',name:'Avalanche Run',w:4.5,d:4.75,h:2.0,color:'#1a3a5a'},
+  {brand:'EQD',name:'Dispatch Master',w:4.5,d:3.5,h:2.0,color:'#3a3a1a'},
+  {brand:'EQD',name:'Rainbow Machine',w:4.5,d:3.5,h:2.0,color:'#5a1a3a'},
+  {brand:'EQD',name:'Palisades',w:4.5,d:3.5,h:2.0,color:'#3a2a10'},
+  {brand:'EHX',name:'Switchblade Pro',w:5.5,d:4.5,h:2.0,color:'#383838'},
+  {brand:'EHX',name:'POG2',w:7.25,d:4.25,h:2.25,color:'#1a1a5a'},
+  {brand:'EHX',name:'Big Muff Pi',w:4.75,d:3.75,h:2.5,color:'#5a1a1a'},
+  {brand:'EHX',name:'Holy Grail Max',w:4.75,d:3.75,h:2.5,color:'#2a5a2a'},
+  {brand:'EHX',name:'Micro POG',w:4.0,d:3.5,h:2.0,color:'#1a2a5a'},
+  {brand:'Digitech',name:'XP-100',w:8.15,d:8.3,h:2.85,color:'#1a3a1a'},
+  {brand:'Digitech',name:'Whammy 5',w:3.5,d:11.5,h:3.5,color:'#5a1a1a'},
+  {brand:'MXR',name:'Phase 90',w:3.66,d:2.75,h:2.0,color:'#8a5010'},
+  {brand:'MXR',name:'Carbon Copy',w:3.66,d:2.75,h:2.0,color:'#1a3a1a'},
+  {brand:'MXR',name:'Dyna Comp',w:3.66,d:2.75,h:2.0,color:'#8a1a1a'},
+  {brand:'MXR',name:'EVH Phase 90',w:3.66,d:2.75,h:2.0,color:'#8a6a10'},
+  {brand:'Headrush',name:'Flex Prime',w:12.6,d:5.5,h:2.5,color:'#1e3a6a'},
+  {brand:'Headrush',name:'Pedalboard',w:17.5,d:6.5,h:2.75,color:'#1a2a5a'},
+  {brand:'Fractal',name:'FM3',w:12.0,d:6.0,h:2.5,color:'#2a2a3a'},
+  {brand:'Fractal',name:'FM9',w:17.25,d:6.0,h:2.5,color:'#2a2a3a'},
+  {brand:'Neural DSP',name:'Quad Cortex',w:8.0,d:6.0,h:2.25,color:'#111118'},
+  {brand:'RJM',name:'Mastermind 10',w:12.5,d:5.0,h:1.75,color:'#111118'},
+  {brand:'RJM',name:'Mastermind GT/22',w:17.75,d:6.0,h:1.75,color:'#1a1a2a'},
+  {brand:'Disaster Area',name:'MIDI Box 4.2',w:4.5,d:2.5,h:1.5,color:'#1a3a5a'},
+  {brand:'Disaster Area',name:'DMC.micro',w:2.25,d:4.5,h:1.5,color:'#1a2a4a'},
+  {brand:'SaturnWorks',name:'Loop Switcher',w:4.8,d:3.7,h:1.75,color:'#303060'},
+  {brand:'TC Electronic',name:'Hall of Fame 2',w:2.87,d:5.1,h:2.25,color:'#2a3a5a'},
+  {brand:'TC Electronic',name:'Flashback 2',w:2.87,d:5.1,h:2.25,color:'#1a4a3a'},
+  {brand:'TC Electronic',name:'PolyTune 3',w:2.87,d:5.1,h:2.25,color:'#1a1a3a'},
+  {brand:'Empress',name:'Zoia',w:5.5,d:4.5,h:2.0,color:'#2a2a4a'},
+  {brand:'Empress',name:'Reverb',w:5.5,d:4.5,h:2.0,color:'#1a3a5a'},
+  {brand:'Empress',name:'Echosystem',w:5.5,d:4.5,h:2.0,color:'#1a1a4a'},
+  {brand:'Source Audio',name:'Ventris',w:5.5,d:4.5,h:1.75,color:'#1a3a3a'},
+  {brand:'Source Audio',name:'Nemesis',w:5.5,d:4.5,h:1.75,color:'#2a3a1a'},
+  {brand:'Walrus',name:'ACS1',w:7.25,d:4.75,h:2.0,color:'#3a2a1a'},
+  {brand:'Walrus',name:'Fathom',w:4.5,d:3.5,h:2.0,color:'#1a3a5a'},
+  {brand:'Walrus',name:'Slö',w:4.5,d:3.5,h:2.0,color:'#3a1a3a'},
+  {brand:'Klon',name:'KTR',w:3.5,d:4.5,h:2.25,color:'#7a6a10'},
+  {brand:'Wampler',name:'Tumnus Deluxe',w:4.5,d:3.75,h:2.0,color:'#5a3a10'},
+  {brand:'Wampler',name:'Pinnacle Deluxe',w:4.5,d:3.75,h:2.0,color:'#4a1010'},
+  {brand:'Vemuram',name:'Jan Ray',w:4.5,d:3.5,h:1.75,color:'#5a4a10'},
+  {brand:'Analogman',name:'King of Tone',w:5.5,d:3.5,h:2.0,color:'#6a5010'},
+  {brand:'Hotone',name:'Binary Ark',w:7.5,d:4.5,h:2.0,color:'#2a2a2a'},
+  {brand:'Pigtronix',name:'Infinity Looper',w:7.5,d:4.5,h:2.25,color:'#3a1a1a'},
+  {brand:'Lehle',name:'1at3 SGoS',w:4.5,d:3.0,h:1.75,color:'#2a2a4a'},
+  {brand:'Dunlop',name:'Cry Baby GCB95',w:4.0,d:11.5,h:3.5,color:'#2a2a2a'},
+  {brand:'Dunlop',name:'Volume X DVP4',w:3.6,d:10.0,h:3.0,color:'#1a1a2a'},
+  {brand:'Belkin',name:'USB-C Hub (4-port)',w:4.5,d:2.5,h:0.75,color:'#103848'},
+];
+const BRANDS=['All',...[...new Set(LIBRARY.map(p=>p.brand))].sort()];
+
+/* ══════════════════════════════════════════════
+   STATE
+══════════════════════════════════════════════ */
+let boards=[{
+  id:'b_gator',name:'Gator Vertex Tour Elite',
+  w:31,h:13,riser:true,riserW:17,riserD:6,rise:2.5,under:true,underboard:false,
+  grid:true,gridSize:1
+}];
+
+let myPedals=[
+  {uid:'mp_headrush',name:'Headrush Flex Prime',brand:'Headrush',w:12.6,d:5.5,h:2.5,color:'#1e3a6a'},
+  {uid:'mp_dl4',name:'DL4 MkII',brand:'Line 6',w:9.25,d:4.5,h:2.1,color:'#2a5c2a'},
+  {uid:'mp_mm10',name:'RJM Mastermind 10',brand:'RJM',w:12.5,d:5.0,h:1.75,color:'#111118'},
+  {uid:'mp_otto',name:'Ottobit Jr',brand:'Meris',w:4.72,d:3.74,h:1.75,color:'#8a2020'},
+  {uid:'mp_mood',name:'Mood MKII',brand:'Chase Bliss',w:4.72,d:3.74,h:2.0,color:'#2a4a30'},
+  {uid:'mp_korn',name:'Korn',brand:'',w:5.5,d:4.5,h:2.5,color:'#6a3010'},
+  {uid:'mp_sw',name:'Switchblade Pro',brand:'EHX',w:5.5,d:4.5,h:2.0,color:'#383838'},
+  {uid:'mp_sat',name:'SaturnWorks',brand:'SaturnWorks',w:4.8,d:3.7,h:1.75,color:'#303060'},
+  {uid:'mp_xp100',name:'XP-100',brand:'Digitech',w:8.15,d:8.3,h:2.85,color:'#1a3a1a'},
+  {uid:'mp_midi',name:'MIDI Box 4.2',brand:'Disaster Area',w:4.5,d:2.5,h:1.5,color:'#1a3a5a'},
+  {uid:'mp_ojai1',name:'Ojai R30 #1',brand:'Strymon',w:5.6,d:2.8,h:1.5,color:'#4a2e10'},
+  {uid:'mp_ojai2',name:'Ojai R30 #2',brand:'Strymon',w:5.6,d:2.8,h:1.5,color:'#5a3c18'},
+  {uid:'mp_usb',name:'Belkin USB Hub',brand:'Belkin',w:4.5,d:2.5,h:0.75,color:'#103848'},
+];
+
+let allZones=[];
+let placed=[];  // each entry: {id, el, uid, key, xi, yi} — xi/yi stored in inches
+let selected=null;
+let dragging=null,dragOff={x:0,y:0},dragZone=null;
+let zoom=1.0;
+const BASE=26;
+let activeBrand='All';
+let editingUid=null;
+let editingBid=null;
+let bmMode='add';
+let isDark=false;
+
+const px=n=>Math.round(n*BASE*zoom);
+const isoH=h=>Math.round(h*BASE*zoom*0.52);
+const pxToIn=n=>n/(BASE*zoom);
+
+/* ══════════════════════════════════════════════
+   CANVAS
+══════════════════════════════════════════════ */
+function renderCanvas(){
+  const canvas=document.getElementById('canvas-area');
+  const snap=placed.map(p=>({id:p.id,uid:p.uid,key:p.key,xi:p.xi||0,yi:p.yi||0}));
+  canvas.innerHTML='';
+  allZones=[];
+
+  boards.forEach(b=>{
+    const bb=document.createElement('div');
+    bb.className='bb';
+
+    // header with grid controls
+    const bh=document.createElement('div');
+    bh.className='bh';
+    bh.innerHTML=`<span class="bh-name">${b.name}</span><span class="bh-info">${b.w}" × ${b.h}"${b.riser?` · riser ${b.riserW}"×${b.riserD}"`:''}</span>`;
+    const gc=document.createElement('div');
+    gc.className='grid-ctrl';
+    gc.innerHTML=`
+      <label><input type="checkbox" ${b.grid?'checked':''} onchange="toggleGrid('${b.id}',this.checked)"> grid</label>
+      <label>size <input type="range" min="0.5" max="4" step="0.5" value="${b.gridSize||1}" style="width:55px" onchange="setGridSize('${b.id}',this.value)"></label>
+      <span style="font-family:var(--font-mono);font-size:8px;color:var(--text-dim)" id="gs-${b.id}">${b.gridSize||1}"</span>`;
+    bh.appendChild(gc);
+    bb.appendChild(bh);
+
+    const col=document.createElement('div');
+    col.className='zc';
+
+    if(b.riser) col.appendChild(makeZW('Riser',`${b.riserW}" × ${b.riserD}" · rise ${b.rise}"`,makeZ('zone-riser',b.riserW,b.riserD,b.id,'riser',b.rise,b)));
+    if(b.riser&&b.under) col.appendChild(makeZW('Under riser',`${b.riserW}" × ${b.riserD}" — hidden`,makeZ('zone-under',b.riserW,b.riserD,b.id,'under',0,b)));
+    col.appendChild(makeZW('Main board',`${b.w}" × ${b.h}"`,makeZ('zone-board',b.w,b.h,b.id,'main',0,b)));
+    if(b.underboard) col.appendChild(makeZW('Under board',`${b.w}" × ${b.h}" — storage`,makeZ('zone-underboard',b.w,b.h,b.id,'underboard',0,b)));
+
+    bb.appendChild(col);
+    canvas.appendChild(bb);
+  });
+
+  // restore placed pedals
+  placed=[];
+  snap.forEach(s=>{
+    const pDef=myPedals.find(p=>p.uid===s.uid);
+    if(!pDef) return;
+    const zone=allZones.find(z=>z.key===s.key);
+    if(!zone) return;
+    const el=buildPedal(pDef,s.id);
+    const xpx=Math.round(s.xi*BASE*zoom);
+    const ypx=Math.round(s.yi*BASE*zoom);
+    el.style.left=xpx+'px'; el.style.top=ypx+'px';
+    zone.el.appendChild(el);
+    placed.push({id:s.id,el,uid:s.uid,key:s.key,xi:s.xi,yi:s.yi});
+    makeDrag(el);
+  });
+}
+
+function makeZW(name,dims,zoneEl){
+  const w=document.createElement('div');
+  w.className='zw';
+  w.innerHTML=`<div class="zh"><span class="zn">${name}</span><span class="zd">${dims}</span></div>`;
+  w.appendChild(zoneEl);
+  return w;
+}
+
+function makeZ(cls,w,h,bid,type,rise,b){
+  const el=document.createElement('div');
+  el.className=`zone ${cls}`;
+  const zw=px(w),zh=px(h);
+  const rH=rise?isoH(rise):0;
+  el.style.width=zw+'px';
+  el.style.height=zh+'px';
+  el.style.marginBottom=rH+'px';
+  el.dataset.bid=bid; el.dataset.type=type;
+  const key=`${bid}__${type}`;
+  el.dataset.key=key;
+
+  // riser front face
+  if(rise&&cls==='zone-riser'){
+    const f=document.createElement('div');
+    f.className='riser-front';
+    f.style.cssText=`left:0;bottom:-${rH}px;width:${zw}px;height:${rH}px;background:rgba(0,0,0,0.10);border:1px solid var(--riser-border);border-top:none`;
+    el.appendChild(f);
+  }
+
+  // grid overlay
+  if(b.grid&&b.gridSize){
+    const gs=px(b.gridSize);
+    const go=document.createElement('canvas');
+    go.className='zone-grid-overlay';
+    go.width=zw; go.height=zh;
+    go.style.width=zw+'px'; go.style.height=zh+'px';
+    const ctx=go.getContext('2d');
+    const isDarkMode=document.documentElement.getAttribute('data-theme')==='dark';
+    ctx.strokeStyle=isDarkMode?'rgba(255,255,255,0.1)':'rgba(0,0,0,0.1)';
+    ctx.lineWidth=0.5;
+    for(let x=gs;x<zw;x+=gs){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,zh);ctx.stroke();}
+    for(let y=gs;y<zh;y+=gs){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(zw,y);ctx.stroke();}
+    el.appendChild(go);
+  }
+
+  el.addEventListener('click',e=>{if(e.target===el||e.target.classList.contains('zone-grid-overlay')||e.target.tagName==='CANVAS'){placed.forEach(p=>p.el.classList.remove('selected'));selected=null;}});
+  allZones.push({el,bid,type,key});
+  return el;
+}
+
+/* grid controls */
+function toggleGrid(bid,on){
+  const b=boards.find(x=>x.id===bid);
+  if(b){b.grid=on;renderCanvas();}
+}
+function setGridSize(bid,val){
+  const b=boards.find(x=>x.id===bid);
+  if(b){b.gridSize=parseFloat(val);const el=document.getElementById('gs-'+bid);if(el)el.textContent=val+'"';renderCanvas();}
+}
+
+/* ══════════════════════════════════════════════
+   PEDALS
+══════════════════════════════════════════════ */
+function renderPedalList(){
+  const list=document.getElementById('pedal-list');
+  list.innerHTML='';
+  myPedals.forEach(p=>{
+    const item=document.createElement('div');
+    item.className='pedal-item';
+    item.innerHTML=`
+      <div class="p-swatch" style="background:${p.color}"></div>
+      <div class="p-info" style="cursor:pointer" onclick="placeFirst('${p.uid}')">
+        <div class="p-name">${p.name}</div>
+        <div class="p-dims">${p.w}" × ${p.d}" × ${p.h}"H</div>
+      </div>
+      <button class="p-btn" onclick="openPv('${p.uid}',event)" title="Edit">✎</button>
+      <button class="p-btn del" onclick="removePedal('${p.uid}')" title="Remove">✕</button>`;
+    list.appendChild(item);
+  });
+}
+
+function removePedal(uid){
+  myPedals=myPedals.filter(p=>p.uid!==uid);
+  placed=placed.filter(p=>{if(p.uid===uid){p.el.remove();return false;}return true;});
+  renderPedalList();
+}
+
+function placeFirst(uid){
+  const zone=allZones.find(z=>z.type==='main');
+  if(zone) placePedal(uid,zone);
+}
+
+function placePedal(uid,zone){
+  const pDef=myPedals.find(p=>p.uid===uid);
+  if(!pDef) return;
+  const id='pl_'+Date.now();
+  const el=buildPedal(pDef,id);
+  el.style.left='0px'; el.style.top='0px';
+  zone.el.appendChild(el);
+  placed.push({id,el,uid,key:zone.key,xi:0,yi:0});
+  makeDrag(el);
+  selectP(id);
+}
+
+function buildPedal(pDef,id){
+  const el=document.createElement('div');
+  el.className='pedal'; el.id=id;
+  const w=px(pDef.w), d=px(pDef.d), h=isoH(pDef.h);
+  el.style.width=w+'px';
+  el.style.height=(d+h)+'px';
+
+  // front face (height)
+  const front=document.createElement('div');
+  front.className='p-front';
+  front.style.cssText=`left:0;top:0;width:${w}px;height:${h}px;background:linear-gradient(to bottom,rgba(255,255,255,0.18),rgba(255,255,255,0.04));border:1px solid rgba(255,255,255,0.15);border-bottom:none`;
+  el.appendChild(front);
+
+  // top face
+  const top=document.createElement('div');
+  top.className='p-top';
+  top.style.cssText=`left:0;top:${h}px;width:${w}px;height:${d}px;background:${pDef.color};opacity:0.85`;
+  const lbl=document.createElement('span');
+  lbl.className='p-label';
+  lbl.textContent=pDef.name;
+  top.appendChild(lbl);
+  el.appendChild(top);
+
+  const del=document.createElement('button');
+  del.className='pdel'; del.textContent='✕';
+  del.onclick=()=>deletePlaced(id);
+  el.appendChild(del);
+
+  const edb=document.createElement('button');
+  edb.className='pedit'; edb.textContent='✎';
+  edb.onclick=(e)=>openPv(pDef.uid,e);
+  el.appendChild(edb);
+
+  return el;
+}
+
+function lighten(hex,amt){
+  let r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
+  r=Math.min(255,r+amt);g=Math.min(255,g+amt);b=Math.min(255,b+amt);
+  return `#${r.toString(16).padStart(2,'0')}${g.toString(16).padStart(2,'0')}${b.toString(16).padStart(2,'0')}`;
+}
+
+function refreshPedals(uid){
+  placed.forEach(p=>{
+    if(p.uid!==uid) return;
+    const pDef=myPedals.find(m=>m.uid===uid);
+    if(!pDef) return;
+    const x=p.el.style.left,y=p.el.style.top,zone=p.el.parentElement;
+    const newEl=buildPedal(pDef,p.id);
+    newEl.style.left=x; newEl.style.top=y;
+    zone.appendChild(newEl);
+    p.el.remove(); p.el=newEl;
+    makeDrag(newEl);
+    // xi/yi unchanged, positions stay in inches on p object
+  });
+}
+
+function deletePlaced(id){
+  placed=placed.filter(p=>{if(p.id===id){p.el.remove();return false;}return true;});
+  selected=null;
+}
+
+function selectP(id){
+  placed.forEach(p=>p.el.classList.remove('selected'));
+  selected=id;
+  document.getElementById(id)?.classList.add('selected');
+}
+
+/* ══════════════════════════════════════════════
+   DRAG — positions stored as raw pixels, zoom-independent remapping on renderCanvas
+══════════════════════════════════════════════ */
+function makeDrag(el){
+  el.addEventListener('mousedown',e=>{
+    if(e.target.classList.contains('pdel')||e.target.classList.contains('pedit')) return;
+    e.preventDefault();
+    selectP(el.id);
+    const rect=el.getBoundingClientRect();
+    dragOff.x=e.clientX-rect.left;
+    dragOff.y=e.clientY-rect.top;
+    dragZone=el.parentElement;
+    dragging=el;
+    document.body.appendChild(el);
+    el.style.position='fixed';
+    el.style.zIndex=1000;
+    el.style.opacity='0.8';
+    el.style.pointerEvents='none';
+    el.style.left=(e.clientX-dragOff.x)+'px';
+    el.style.top=(e.clientY-dragOff.y)+'px';
+  });
+}
+
+document.addEventListener('mousemove',e=>{
+  if(!dragging) return;
+  dragging.style.left=(e.clientX-dragOff.x)+'px';
+  dragging.style.top=(e.clientY-dragOff.y)+'px';
+});
+
+document.addEventListener('mouseup',e=>{
+  if(!dragging) return;
+  dragging.style.position='absolute';
+  dragging.style.opacity='1';
+  dragging.style.zIndex='10';
+  dragging.style.pointerEvents='';
+  const tz=getZoneAt(e.clientX,e.clientY);
+  const zone=tz||dragZone;
+  const zr=zone.getBoundingClientRect();
+  const topH=parseInt(dragging.querySelector('.p-top')?.style.top||0);
+  let x=e.clientX-dragOff.x-zr.left;
+  let y=e.clientY-dragOff.y-zr.top;
+  x=Math.max(0,Math.min(zr.width-dragging.offsetWidth,x));
+  y=Math.max(-topH,Math.min(zr.height-dragging.offsetHeight+topH,y));
+  dragging.style.left=x+'px';
+  dragging.style.top=y+'px';
+  zone.appendChild(dragging);
+  const pidx=placed.findIndex(p=>p.id===dragging.id);
+  if(pidx>-1){
+    if(tz) placed[pidx].key=tz.dataset.key;
+    placed[pidx].xi=pxToIn(x);
+    placed[pidx].yi=pxToIn(y);
+  }
+  dragging=null; dragZone=null;
+});
+
+function getZoneAt(cx,cy){
+  for(const z of allZones){
+    const r=z.el.getBoundingClientRect();
+    if(cx>=r.left&&cx<=r.right&&cy>=r.top&&cy<=r.bottom) return z.el;
+  }
+  return null;
+}
+
+/* ══════════════════════════════════════════════
+   EDIT POPOVER
+══════════════════════════════════════════════ */
+function openPv(uid,e){
+  e.stopPropagation();
+  editingUid=uid;
+  const p=myPedals.find(m=>m.uid===uid);
+  if(!p) return;
+  document.getElementById('ep-name').value=p.name;
+  document.getElementById('ep-w').value=p.w;
+  document.getElementById('ep-d').value=p.d;
+  document.getElementById('ep-h').value=p.h;
+  document.getElementById('ep-color').value=p.color;
+  const pv=document.getElementById('edit-pv');
+  pv.style.display='block';
+  let lx=e.clientX+12,ly=e.clientY-10;
+  if(lx+240>window.innerWidth) lx=e.clientX-252;
+  if(ly+260>window.innerHeight) ly=window.innerHeight-270;
+  pv.style.left=lx+'px'; pv.style.top=ly+'px';
+}
+function closePv(){document.getElementById('edit-pv').style.display='none';editingUid=null;}
+function savePv(){
+  if(!editingUid) return;
+  const p=myPedals.find(m=>m.uid===editingUid);
+  if(!p) return;
+  p.name=document.getElementById('ep-name').value||p.name;
+  p.w=parseFloat(document.getElementById('ep-w').value)||p.w;
+  p.d=parseFloat(document.getElementById('ep-d').value)||p.d;
+  p.h=parseFloat(document.getElementById('ep-h').value)||p.h;
+  p.color=document.getElementById('ep-color').value;
+  refreshPedals(editingUid);
+  renderPedalList();
+  closePv();
+}
+
+/* ══════════════════════════════════════════════
+   LIBRARY
+══════════════════════════════════════════════ */
+function openLibrary(){
+  document.getElementById('lib-search').value='';
+  activeBrand='All';
+  renderLibTabs();
+  renderLibrary();
+  document.getElementById('lib-modal').style.display='flex';
+}
+function closeLibrary(){document.getElementById('lib-modal').style.display='none';}
+function renderLibTabs(){
+  const c=document.getElementById('lib-tabs');
+  c.innerHTML='';
+  BRANDS.forEach(b=>{
+    const btn=document.createElement('button');
+    btn.className='mta'+(b===activeBrand?' active':'');
+    btn.textContent=b;
+    btn.onclick=()=>{activeBrand=b;renderLibTabs();renderLibrary();};
+    c.appendChild(btn);
+  });
+}
+function renderLibrary(){
+  const q=document.getElementById('lib-search').value.toLowerCase();
+  const grid=document.getElementById('lib-grid');
+  grid.innerHTML='';
+  const f=LIBRARY.filter(p=>(activeBrand==='All'||p.brand===activeBrand)&&(!q||p.name.toLowerCase().includes(q)||p.brand.toLowerCase().includes(q)));
+  if(!f.length){grid.innerHTML='<div style="font-size:11px;color:var(--text-muted);grid-column:1/-1;padding:10px 0">No results</div>';return;}
+  f.forEach(p=>{
+    const item=document.createElement('div');
+    item.className='li';
+    item.innerHTML=`<div class="ls" style="background:${p.color}"></div>
+      <div class="li-info"><div class="li-brand">${p.brand}</div><div class="li-name">${p.name}</div><div class="li-dims">${p.w}" × ${p.d}" × ${p.h}"H</div></div>`;
+    item.onclick=()=>addFromLib(p);
+    grid.appendChild(item);
+  });
+}
+function addFromLib(p){
+  const uid='mp_'+Date.now();
+  myPedals.push({uid,name:p.name,brand:p.brand,w:p.w,d:p.d,h:p.h,color:p.color});
+  renderPedalList();
+  placeFirst(uid);
+  closeLibrary();
+  switchTab('pedals');
+}
+function addCustomPedal(){
+  const name=document.getElementById('lc-name').value.trim()||'Custom';
+  const brand=document.getElementById('lc-brand').value.trim()||'';
+  const w=parseFloat(document.getElementById('lc-w').value)||4;
+  const d=parseFloat(document.getElementById('lc-d').value)||3;
+  const h=parseFloat(document.getElementById('lc-h').value)||2;
+  const color=document.getElementById('lc-color').value;
+  const uid='mp_'+Date.now();
+  myPedals.push({uid,name,brand,w,d,h,color});
+  renderPedalList();
+  placeFirst(uid);
+  closeLibrary();
+  switchTab('pedals');
+}
+
+/* ══════════════════════════════════════════════
+   BOARDS
+══════════════════════════════════════════════ */
+function renderBoardList(){
+  const list=document.getElementById('board-list');
+  list.innerHTML='';
+  boards.forEach(b=>{
+    const item=document.createElement('div');
+    item.className='bi';
+    item.innerHTML=`<div class="bi-info">
+        <div class="bi-name">${b.name}</div>
+        <div class="bi-dims">${b.w}" × ${b.h}"${b.riser?` · riser ${b.riserW}"×${b.riserD}" ↑${b.rise}"`:' · flat'}${b.underboard?' · under-board':''}</div>
+      </div>
+      <div style="display:flex;gap:3px">
+        <button class="ib" onclick="openEditBoard('${b.id}')">✎</button>
+        <button class="ib del" onclick="removeBoard('${b.id}')">✕</button>
+      </div>`;
+    list.appendChild(item);
+  });
+}
+
+function toggleRiserF(){
+  const on=document.getElementById('b-riser').checked;
+  document.getElementById('riser-fields').style.display=on?'':'none';
+}
+function openAddBoard(){
+  bmMode='add'; editingBid=null;
+  document.getElementById('bm-title').textContent='Add Board';
+  document.getElementById('bm-btn').textContent='Add board';
+  ['b-name','b-w','b-h','b-rw','b-rd'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('b-rise').value='2.5';
+  document.getElementById('b-riser').checked=true;
+  document.getElementById('b-under').checked=true;
+  document.getElementById('b-underboard').checked=false;
+  toggleRiserF();
+  document.getElementById('board-modal').style.display='flex';
+}
+function openEditBoard(id){
+  bmMode='edit'; editingBid=id;
+  const b=boards.find(x=>x.id===id);
+  if(!b) return;
+  document.getElementById('bm-title').textContent='Edit Board';
+  document.getElementById('bm-btn').textContent='Save';
+  document.getElementById('b-name').value=b.name;
+  document.getElementById('b-w').value=b.w;
+  document.getElementById('b-h').value=b.h;
+  document.getElementById('b-riser').checked=b.riser;
+  document.getElementById('b-rw').value=b.riserW||'';
+  document.getElementById('b-rd').value=b.riserD||'';
+  document.getElementById('b-rise').value=b.rise||2.5;
+  document.getElementById('b-under').checked=b.under;
+  document.getElementById('b-underboard').checked=!!b.underboard;
+  toggleRiserF();
+  document.getElementById('board-modal').style.display='flex';
+}
+function closeBoardModal(){document.getElementById('board-modal').style.display='none';}
+function saveBoardModal(){
+  const name=document.getElementById('b-name').value.trim()||'Board';
+  const w=parseFloat(document.getElementById('b-w').value)||31;
+  const h=parseFloat(document.getElementById('b-h').value)||13;
+  const riser=document.getElementById('b-riser').checked;
+  const riserW=parseFloat(document.getElementById('b-rw').value)||17;
+  const riserD=parseFloat(document.getElementById('b-rd').value)||6;
+  const rise=parseFloat(document.getElementById('b-rise').value)||2.5;
+  const under=riser&&document.getElementById('b-under').checked;
+  const underboard=document.getElementById('b-underboard').checked;
+  if(bmMode==='add'){
+    boards.push({id:'b_'+Date.now(),name,w,h,riser,riserW,riserD,rise,under,underboard,grid:true,gridSize:1});
+  } else {
+    const idx=boards.findIndex(b=>b.id===editingBid);
+    if(idx>-1) boards[idx]={...boards[idx],name,w,h,riser,riserW,riserD,rise,under,underboard};
+  }
+  closeBoardModal();
+  renderCanvas();
+  renderBoardList();
+}
+function removeBoard(id){
+  boards=boards.filter(b=>b.id!==id);
+  placed=placed.filter(p=>{
+    const zone=allZones.find(z=>z.key===p.key);
+    if(!zone||zone.bid===id){p.el.remove();return false;}
+    return true;
+  });
+  renderCanvas();
+  renderBoardList();
+}
+
+/* ══════════════════════════════════════════════
+   PROJECT SAVE / EXPORT / IMPORT
+══════════════════════════════════════════════ */
+function getProjectData(){
+  return {
+    version:2,
+    name:document.getElementById('proj-name').value.trim()||'My Rig',
+    boards,
+    myPedals,
+    placed:placed.map(p=>({id:p.id,uid:p.uid,key:p.key,xi:p.xi||0,yi:p.yi||0})),
+    zoom
+  };
+}
+
+function loadProjectData(data){
+  if(!data||!data.version) return alert('Invalid project file.');
+  boards=data.boards||boards;
+  myPedals=data.myPedals||myPedals;
+  zoom=data.zoom||1.0;
+  document.getElementById('proj-name').value=data.name||'';
+  document.getElementById('zoom-label').textContent=Math.round(zoom*100)+'%';
+  const snap=data.placed||[];
+  placed=[];
+  renderCanvas();
+  renderBoardList();
+  renderPedalList();
+  snap.forEach(s=>{
+    const pDef=myPedals.find(p=>p.uid===s.uid);
+    if(!pDef) return;
+    const zone=allZones.find(z=>z.key===s.key);
+    if(!zone) return;
+    const el=buildPedal(pDef,s.id);
+    // support both old px format and new inch format
+    const xi=s.xi!=null?s.xi:(parseFloat(s.x)||0)/(BASE*zoom);
+    const yi=s.yi!=null?s.yi:(parseFloat(s.y)||0)/(BASE*zoom);
+    el.style.left=Math.round(xi*BASE*zoom)+'px';
+    el.style.top=Math.round(yi*BASE*zoom)+'px';
+    zone.el.appendChild(el);
+    placed.push({id:s.id,el,uid:s.uid,key:s.key,xi,yi});
+    makeDrag(el);
+  });
+}
+
+function saveProject(){
+  const data=getProjectData();
+  const name=data.name;
+  const saves=JSON.parse(localStorage.getItem('pb_saves')||'{}');
+  saves[name]={data,saved:new Date().toISOString()};
+  localStorage.setItem('pb_saves',JSON.stringify(saves));
+  renderSavedList();
+  alert(`Saved "${name}" to browser.`);
+}
+
+function exportProject(){
+  const data=getProjectData();
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=(data.name||'pedalboard').replace(/\s+/g,'_')+'.json';
+  a.click();
+}
+
+function importProject(e){
+  const file=e.target.files[0];
+  if(!file) return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    try{
+      const data=JSON.parse(ev.target.result);
+      loadProjectData(data);
+    } catch(err){ alert('Could not parse file.'); }
+  };
+  reader.readAsText(file);
+  e.target.value='';
+}
+
+function renderSavedList(){
+  const list=document.getElementById('saved-list');
+  list.innerHTML='';
+  const saves=JSON.parse(localStorage.getItem('pb_saves')||'{}');
+  const keys=Object.keys(saves);
+  if(!keys.length){list.innerHTML='<div style="font-size:10px;color:var(--text-dim)">No saved projects</div>';return;}
+  keys.forEach(k=>{
+    const item=document.createElement('div');
+    item.className='bi';
+    const d=new Date(saves[k].saved);
+    item.innerHTML=`<div class="bi-info"><div class="bi-name">${k}</div><div class="bi-dims">${d.toLocaleDateString()} ${d.toLocaleTimeString()}</div></div>
+      <div style="display:flex;gap:3px">
+        <button class="ib" onclick="loadSaved('${k}')">↗</button>
+        <button class="ib del" onclick="deleteSaved('${k}')">✕</button>
+      </div>`;
+    list.appendChild(item);
+  });
+}
+
+function loadSaved(k){
+  const saves=JSON.parse(localStorage.getItem('pb_saves')||'{}');
+  if(saves[k]) loadProjectData(saves[k].data);
+}
+function deleteSaved(k){
+  const saves=JSON.parse(localStorage.getItem('pb_saves')||'{}');
+  delete saves[k];
+  localStorage.setItem('pb_saves',JSON.stringify(saves));
+  renderSavedList();
+}
+
+/* ══════════════════════════════════════════════
+   ZOOM — stores pedal positions as inch-fractions, remaps on zoom
+══════════════════════════════════════════════ */
+function zoomIn(){zoom=Math.min(2.5,parseFloat((zoom+0.1).toFixed(1)));applyZoom();}
+function zoomOut(){zoom=Math.max(0.3,parseFloat((zoom-0.1).toFixed(1)));applyZoom();}
+function applyZoom(){
+  document.getElementById('zoom-label').textContent=Math.round(zoom*100)+'%';
+  renderCanvas();
+}
+
+/* ══════════════════════════════════════════════
+   THEME / TABS
+══════════════════════════════════════════════ */
+function toggleTheme(){
+  isDark=!isDark;
+  document.documentElement.setAttribute('data-theme',isDark?'dark':'light');
+  document.getElementById('theme-btn').textContent=isDark?'☀':'☽';
+  renderCanvas(); // redraw grid with correct colors
+}
+
+function switchTab(tab){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelector(`.tab[onclick="switchTab('${tab}')"]`).classList.add('active');
+  document.getElementById('panel-'+tab).classList.add('active');
+}
+
+/* ══════════════════════════════════════════════
+   INIT
+══════════════════════════════════════════════ */
+renderCanvas();
+renderBoardList();
+renderPedalList();
+renderSavedList();
+
+document.addEventListener('click',e=>{
+  const pv=document.getElementById('edit-pv');
+  if(pv.style.display==='block'&&!pv.contains(e.target)&&!e.target.classList.contains('p-btn')&&!e.target.classList.contains('pedit')) closePv();
+});
+</script>
+</body>
+</html>
